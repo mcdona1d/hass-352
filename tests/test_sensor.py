@@ -82,7 +82,7 @@ def sensor_module(monkeypatch):
     package.__path__ = [str(root)]
     module('air352_sensor_test.coordinator', Air352Coordinator=object)
     # Keep all test-only imports isolated, including relative imports.
-    for name in ('const', 'water_usage', 'sensor'):
+    for name in ('const', 'api', 'water_usage', 'sensor'):
         spec = importlib.util.spec_from_file_location(f'{package.__name__}.{name}', root / f'{name}.py')
         loaded = importlib.util.module_from_spec(spec)
         monkeypatch.setitem(sys.modules, spec.name, loaded)
@@ -340,3 +340,91 @@ async def test_air_drying_switch_only_on_supported_humidifiers(switch_module):
         await switch.async_setup_entry(SimpleNamespace(data={'air352': {'entry': coord}}),
                                       SimpleNamespace(entry_id='entry'), entities.extend)
         assert entities == []
+
+
+@pytest.fixture
+def select_module(sensor_module, monkeypatch):
+    _, _, root = sensor_module
+
+    class HomeAssistantError(Exception):
+        def __init__(self, *, translation_domain, translation_key, translation_placeholders):
+            self.translation_key = translation_key
+
+    ha_select = ModuleType('homeassistant.components.select')
+    ha_select.SelectEntity = type('SelectEntity', (), {})
+    monkeypatch.setitem(sys.modules, ha_select.__name__, ha_select)
+    ha_exceptions = ModuleType('homeassistant.exceptions')
+    ha_exceptions.HomeAssistantError = HomeAssistantError
+    monkeypatch.setitem(sys.modules, ha_exceptions.__name__, ha_exceptions)
+    spec = importlib.util.spec_from_file_location('air352_sensor_test.select', root / 'select.py')
+    loaded = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, loaded)
+    spec.loader.exec_module(loaded)
+    return loaded, root
+
+
+@pytest.mark.asyncio
+async def test_humidifier_mode_commands_follow_device_reports(select_module):
+    select, root = select_module
+    coord, _ = coordinator(props={'WorkMode': {'value': 0, 'time': 123}})
+    coord.api = SimpleNamespace(set_device_properties=AsyncMock())
+    coord.async_request_refresh = AsyncMock()
+    entities = []
+    await select.async_setup_entry(SimpleNamespace(data={'air352': {'entry': coord}}),
+                                  SimpleNamespace(entry_id='entry'), entities.extend)
+    entity, = entities
+    assert entity._attr_unique_id == 'test-device_humidifier_mode'
+    assert entity.available
+    assert entity.current_option is None
+
+    options = ['auto', 'moisturizing', 'sleep', 'humidity', 'wind']
+    assert entity._attr_options == options
+    for code, option in enumerate(options, start=1):
+        coord.async_request_refresh.reset_mock()
+        previous = coord.data['test-device']['WorkMode'].copy()
+        await entity.async_select_option(option)
+        coord.api.set_device_properties.assert_awaited_with('test-device', {'WorkMode': code})
+        coord.async_request_refresh.assert_awaited_once()
+        assert coord.data['test-device']['WorkMode'] == previous
+        coord.data['test-device']['WorkMode'] = {'value': code}
+        assert entity.current_option == option
+
+    coord.api.set_device_properties.side_effect = select.Air352ConnectionError('offline')
+    coord.async_request_refresh.reset_mock()
+    with pytest.raises(select.HomeAssistantError) as error:
+        await entity.async_select_option('auto')
+    assert error.value.translation_key == 'humidifier_mode_failed'
+    coord.async_request_refresh.assert_not_awaited()
+    assert entity.current_option == 'wind'
+
+    for path in ('strings.json', 'translations/en.json', 'translations/zh-Hans.json'):
+        translations = json.loads((root / path).read_text())
+        assert set(translations['entity']['select'][entity._attr_translation_key]['state']) == set(options)
+        assert error.value.translation_key in translations['exceptions']
+
+
+@pytest.mark.asyncio
+async def test_humidifier_mode_discovery_and_availability(select_module):
+    select, _ = select_module
+    for category, props in (
+        ('Humidifier', {}),
+        ('AirPurifier', {'WorkMode': {'value': 1}}),
+        ('WaterPurifier', {'WorkMode': {'value': 1}}),
+    ):
+        coord, _ = coordinator(category, props)
+        entities = []
+        await select.async_setup_entry(SimpleNamespace(data={'air352': {'entry': coord}}),
+                                      SimpleNamespace(entry_id='entry'), entities.extend)
+        assert entities == []
+
+    coord, device = coordinator(props={'WorkMode': 3})
+    entity = select.Air352HumidifierMode(coord, device)
+    assert entity.current_option == 'sleep'
+    for value in (None, True, {'value': '1'}, {'value': []}, 1.5, 6, float('nan')):
+        coord.data['test-device']['WorkMode'] = value
+        assert entity.current_option is None
+    coord.last_update_success = False
+    assert not entity.available
+    coord.last_update_success = True
+    coord.data = {'test-device': {'PowerSwitch': 1}}
+    assert not entity.available

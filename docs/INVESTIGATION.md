@@ -229,6 +229,7 @@ sign = HMAC-SHA1(AppSecret, "appKey{AK}clientId{cid}deviceSn{sn}timestamp{ts}")
 | CurrentTemperature | DoubleModel | 温度 |
 | RelativeHumidity | DoubleModel | 湿度 |
 | SetHumidity | IntegerModel | 设定湿度 |
+| WorkMode | Enum | 工作模式（可读写） |
 | WaterShortage | IntegerModel | 缺水指示 |
 | surplusWater | IntegerModel | 剩余水量 |
 | FilterLifeTimePercent_1 | IntegerModel | 滤芯寿命 |
@@ -236,6 +237,8 @@ sign = HMAC-SHA1(AppSecret, "appKey{AK}clientId{cid}deviceSn{sn}timestamp{ts}")
 | ChildLockSwitch | IntegerModel | 童锁 |
 | ScreenSwitch | IntegerModel | 屏幕 |
 | SmartModeSwitch | IntegerModel | 智能模式 |
+
+2026-12-13 通过阿里云 `/thing/tsl/get` 读取了一台已绑定加湿器的物模型。`WorkMode` 的 `accessMode` 为 `rw`，枚举值为 `0` 待机、`1` 自动、`2` 保湿、`3` 睡眠、`4` 湿度模式、`5` 风量模式。云端和 MCU 到 Wi-Fi 的协议使用不同的模式值。Home Assistant 的“加湿模式”选择器使用云端枚举值 `1` 至 `5`，并通过属性轮询读取设备回报。该次验证只读取了物模型。
 
 ### 属性值格式
 

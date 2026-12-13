@@ -30,7 +30,22 @@
       "reauth_successful": "Re-authentication successful"
     }
   },
+  "exceptions": {
+    "humidifier_mode_failed": { "message": "Unable to set the humidifier mode. {error}" }
+  },
   "entity": {
+    "select": {
+      "humidifier_mode": {
+        "name": "Humidifier Mode",
+        "state": {
+          "auto": "Auto",
+          "moisturizing": "Moisturizing",
+          "sleep": "Sleep",
+          "humidity": "Humidity",
+          "wind": "Wind"
+        }
+      }
+    },
     "sensor": {
       "waterusageduration": {
         "name": "Time Since Refill"

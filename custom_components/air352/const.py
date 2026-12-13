@@ -18,3 +18,12 @@ CONF_IOT_TOKEN_EXPIRE = "iot_token_expire"
 DEVICE_TYPE_AIR = "AirPurifier"
 DEVICE_TYPE_HUMIDIFIER = "Humidifier"
 DEVICE_TYPE_PURIFIER = "WaterPurifier"
+
+HUMIDIFIER_WORK_MODES = {
+    0: "standby",
+    1: "auto",
+    2: "moisturizing",
+    3: "sleep",
+    4: "humidity",
+    5: "wind",
+}

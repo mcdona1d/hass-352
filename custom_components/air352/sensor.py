@@ -23,7 +23,14 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, MANUFACTURER, DEVICE_TYPE_AIR, DEVICE_TYPE_PURIFIER, DEVICE_TYPE_HUMIDIFIER
+from .const import (
+    DEVICE_TYPE_AIR,
+    DEVICE_TYPE_HUMIDIFIER,
+    DEVICE_TYPE_PURIFIER,
+    DOMAIN,
+    HUMIDIFIER_WORK_MODES,
+    MANUFACTURER,
+)
 from .coordinator import Air352Coordinator
 from .water_usage import WaterUsageTracker, water_shortage_value
 
@@ -31,16 +38,6 @@ from .water_usage import WaterUsageTracker, water_shortage_value
 @dataclass(frozen=True, kw_only=True)
 class Air352SensorDescription(SensorEntityDescription):
     category_keys: tuple[str, ...] = ()
-
-
-HUMIDIFIER_WORK_MODES = {
-    0: "standby",
-    1: "auto",
-    2: "moisturizing",
-    3: "sleep",
-    4: "humidity",
-    5: "wind",
-}
 
 
 SENSOR_DESCRIPTIONS: list[Air352SensorDescription] = [

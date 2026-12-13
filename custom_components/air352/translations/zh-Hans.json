@@ -30,7 +30,22 @@
       "reauth_successful": "重新认证成功"
     }
   },
+  "exceptions": {
+    "humidifier_mode_failed": { "message": "无法切换加湿模式。{error}" }
+  },
   "entity": {
+    "select": {
+      "humidifier_mode": {
+        "name": "加湿模式",
+        "state": {
+          "auto": "自动",
+          "moisturizing": "保湿",
+          "sleep": "睡眠",
+          "humidity": "湿度模式",
+          "wind": "风量模式"
+        }
+      }
+    },
     "sensor": {
       "pm25": { "name": "PM2.5" },
       "tvoc": { "name": "TVOC" },
